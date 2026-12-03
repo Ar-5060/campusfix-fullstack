@@ -4,6 +4,7 @@ import com.campusfix.common.exception.DuplicateResourceException;
 import com.campusfix.common.exception.ResourceInUseException;
 import com.campusfix.common.exception.ResourceNotFoundException;
 import com.campusfix.common.security.CurrentUser;
+import com.campusfix.complaint.ComplaintRepository;
 import com.campusfix.department.dto.DepartmentRequest;
 import com.campusfix.department.dto.DepartmentResponse;
 import com.campusfix.user.UserRepository;
@@ -25,6 +26,7 @@ public class DepartmentService {
     private final DepartmentRepository departmentRepository;
     private final DepartmentMapper departmentMapper;
     private final UserRepository userRepository;
+    private final ComplaintRepository complaintRepository;
 
     public List<DepartmentResponse> findAll() {
         return departmentRepository.findAll(Sort.by("name")).stream()
@@ -73,7 +75,9 @@ public class DepartmentService {
         if (userRepository.existsByDepartmentId(id)) {
             throw new ResourceInUseException("Department is used by one or more users and cannot be deleted");
         }
-        // TODO (Complaints step): also check complaints that use this department.
+        if (complaintRepository.existsByDepartmentId(id)) {
+            throw new ResourceInUseException("Department has complaints and cannot be deleted");
+        }
         departmentRepository.delete(department);
     }
 

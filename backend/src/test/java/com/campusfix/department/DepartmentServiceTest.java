@@ -35,11 +35,15 @@ class DepartmentServiceTest {
     @Mock
     UserRepository userRepository;
 
+    @Mock
+    com.campusfix.complaint.ComplaintRepository complaintRepository;
+
     DepartmentService service;
 
     @BeforeEach
     void setUp() {
-        service = new DepartmentService(repository, Mappers.getMapper(DepartmentMapper.class), userRepository);
+        service = new DepartmentService(repository, Mappers.getMapper(DepartmentMapper.class), userRepository,
+                complaintRepository);
     }
 
     @Test
