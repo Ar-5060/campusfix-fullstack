@@ -4,6 +4,11 @@ import com.campusfix.common.exception.DuplicateResourceException;
 import com.campusfix.common.exception.ResourceNotFoundException;
 import com.campusfix.department.dto.DepartmentRequest;
 import com.campusfix.department.dto.DepartmentResponse;
+import com.campusfix.common.exception.ForbiddenException;
+import com.campusfix.common.exception.ResourceInUseException;
+import com.campusfix.user.UserRepository;
+import static com.campusfix.support.TestUsers.ADMIN;
+import static com.campusfix.support.TestUsers.STUDENT;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,11 +32,14 @@ class DepartmentServiceTest {
     @Mock
     DepartmentRepository repository;
 
+    @Mock
+    UserRepository userRepository;
+
     DepartmentService service;
 
     @BeforeEach
     void setUp() {
-        service = new DepartmentService(repository, Mappers.getMapper(DepartmentMapper.class));
+        service = new DepartmentService(repository, Mappers.getMapper(DepartmentMapper.class), userRepository);
     }
 
     @Test
@@ -42,7 +50,7 @@ class DepartmentServiceTest {
             return d;
         });
 
-        DepartmentResponse result = service.create(new DepartmentRequest("  Software Engineering ", "swe"));
+        DepartmentResponse result = service.create(new DepartmentRequest("  Software Engineering ", "swe"), ADMIN);
 
         assertThat(result.id()).isEqualTo(1L);
         assertThat(result.name()).isEqualTo("Software Engineering");
@@ -53,7 +61,7 @@ class DepartmentServiceTest {
     void createRejectsDuplicateCode() {
         when(repository.existsByCodeIgnoreCase("SWE")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(new DepartmentRequest("Software Engineering", "SWE")))
+        assertThatThrownBy(() -> service.create(new DepartmentRequest("Software Engineering", "SWE"), ADMIN))
                 .isInstanceOf(DuplicateResourceException.class)
                 .hasMessageContaining("SWE");
         verify(repository, never()).save(any());
@@ -76,9 +84,27 @@ class DepartmentServiceTest {
         existing.setCode("OLD");
         when(repository.findById(5L)).thenReturn(Optional.of(existing));
 
-        DepartmentResponse result = service.update(5L, new DepartmentRequest("New Name", "new"));
+        DepartmentResponse result = service.update(5L, new DepartmentRequest("New Name", "new"), ADMIN);
 
         assertThat(result.name()).isEqualTo("New Name");
         assertThat(existing.getCode()).isEqualTo("NEW");
+    }
+
+    @Test
+    void nonAdminCannotCreate() {
+        assertThatThrownBy(() -> service.create(new DepartmentRequest("Software Engineering", "SWE"), STUDENT))
+                .isInstanceOf(ForbiddenException.class);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void cannotDeleteDepartmentUsedByUsers() {
+        Department d = new Department();
+        d.setId(3L);
+        when(repository.findById(3L)).thenReturn(Optional.of(d));
+        when(userRepository.existsByDepartmentId(3L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.delete(3L, ADMIN)).isInstanceOf(ResourceInUseException.class);
+        verify(repository, never()).delete(any());
     }
 }

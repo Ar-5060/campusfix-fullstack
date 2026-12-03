@@ -2,6 +2,8 @@ package com.campusfix.category;
 
 import com.campusfix.category.dto.CategoryRequest;
 import com.campusfix.category.dto.CategoryResponse;
+import com.campusfix.common.security.ActingUser;
+import com.campusfix.common.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -45,24 +47,26 @@ public class CategoryController {
     }
 
     @PostMapping
-    @Operation(summary = "Create a category")
-    public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CategoryRequest request) {
-        CategoryResponse created = categoryService.create(request);
+    @Operation(summary = "Create a category (ADMIN)")
+    public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CategoryRequest request,
+                                                   @ActingUser CurrentUser actor) {
+        CategoryResponse created = categoryService.create(request, actor);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(created);
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Update a category")
-    public CategoryResponse update(@PathVariable Long id, @Valid @RequestBody CategoryRequest request) {
-        return categoryService.update(id, request);
+    @Operation(summary = "Update a category (ADMIN)")
+    public CategoryResponse update(@PathVariable Long id, @Valid @RequestBody CategoryRequest request,
+                                   @ActingUser CurrentUser actor) {
+        return categoryService.update(id, request, actor);
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Deactivate a category (soft delete)")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        categoryService.deactivate(id);
+    @Operation(summary = "Deactivate a category (ADMIN, soft delete)")
+    public ResponseEntity<Void> delete(@PathVariable Long id, @ActingUser CurrentUser actor) {
+        categoryService.deactivate(id, actor);
         return ResponseEntity.noContent().build();
     }
 }

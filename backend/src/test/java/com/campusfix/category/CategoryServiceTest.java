@@ -12,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import static com.campusfix.support.TestUsers.ADMIN;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,7 +47,7 @@ class CategoryServiceTest {
     void createIsActiveByDefault() {
         when(repository.save(any(Category.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        CategoryResponse result = service.create(new CategoryRequest(" Electrical ", "  ", null));
+        CategoryResponse result = service.create(new CategoryRequest(" Electrical ", "  ", null), ADMIN);
 
         assertThat(result.name()).isEqualTo("Electrical");
         assertThat(result.description()).isNull();
@@ -57,7 +58,7 @@ class CategoryServiceTest {
     void createRejectsDuplicateName() {
         when(repository.existsByNameIgnoreCase("Electrical")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(new CategoryRequest("Electrical", null, null)))
+        assertThatThrownBy(() -> service.create(new CategoryRequest("Electrical", null, null), ADMIN))
                 .isInstanceOf(DuplicateResourceException.class);
         verify(repository, never()).save(any());
     }
@@ -74,7 +75,7 @@ class CategoryServiceTest {
         Category existing = category(3L, "Old", false);
         when(repository.findById(3L)).thenReturn(Optional.of(existing));
 
-        service.update(3L, new CategoryRequest("New", "desc", null));
+        service.update(3L, new CategoryRequest("New", "desc", null), ADMIN);
 
         assertThat(existing.getName()).isEqualTo("New");
         assertThat(existing.isActive()).isFalse();
@@ -85,7 +86,7 @@ class CategoryServiceTest {
         Category existing = category(4L, "Plumbing", true);
         when(repository.findById(4L)).thenReturn(Optional.of(existing));
 
-        service.deactivate(4L);
+        service.deactivate(4L, ADMIN);
 
         assertThat(existing.isActive()).isFalse();
         verify(repository, never()).delete(any());

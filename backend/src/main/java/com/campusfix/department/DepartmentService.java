@@ -1,9 +1,12 @@
 package com.campusfix.department;
 
 import com.campusfix.common.exception.DuplicateResourceException;
+import com.campusfix.common.exception.ResourceInUseException;
 import com.campusfix.common.exception.ResourceNotFoundException;
+import com.campusfix.common.security.CurrentUser;
 import com.campusfix.department.dto.DepartmentRequest;
 import com.campusfix.department.dto.DepartmentResponse;
+import com.campusfix.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -21,6 +24,7 @@ public class DepartmentService {
 
     private final DepartmentRepository departmentRepository;
     private final DepartmentMapper departmentMapper;
+    private final UserRepository userRepository;
 
     public List<DepartmentResponse> findAll() {
         return departmentRepository.findAll(Sort.by("name")).stream()
@@ -33,7 +37,8 @@ public class DepartmentService {
     }
 
     @Transactional
-    public DepartmentResponse create(DepartmentRequest request) {
+    public DepartmentResponse create(DepartmentRequest request, CurrentUser actor) {
+        actor.requireAdmin();
         DepartmentRequest clean = normalize(request);
         if (departmentRepository.existsByNameIgnoreCase(clean.name())) {
             throw new DuplicateResourceException("Department name already exists: " + clean.name());
@@ -46,7 +51,8 @@ public class DepartmentService {
     }
 
     @Transactional
-    public DepartmentResponse update(Long id, DepartmentRequest request) {
+    public DepartmentResponse update(Long id, DepartmentRequest request, CurrentUser actor) {
+        actor.requireAdmin();
         Department department = getOrThrow(id);
         DepartmentRequest clean = normalize(request);
         if (departmentRepository.existsByNameIgnoreCaseAndIdNot(clean.name(), id)) {
@@ -61,9 +67,13 @@ public class DepartmentService {
     }
 
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, CurrentUser actor) {
+        actor.requireAdmin();
         Department department = getOrThrow(id);
-        // TODO (Users/Complaints step): throw ResourceInUseException if users or complaints use this department.
+        if (userRepository.existsByDepartmentId(id)) {
+            throw new ResourceInUseException("Department is used by one or more users and cannot be deleted");
+        }
+        // TODO (Complaints step): also check complaints that use this department.
         departmentRepository.delete(department);
     }
 

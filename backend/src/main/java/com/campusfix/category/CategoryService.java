@@ -4,6 +4,7 @@ import com.campusfix.category.dto.CategoryRequest;
 import com.campusfix.category.dto.CategoryResponse;
 import com.campusfix.common.exception.DuplicateResourceException;
 import com.campusfix.common.exception.ResourceNotFoundException;
+import com.campusfix.common.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -32,7 +33,8 @@ public class CategoryService {
     }
 
     @Transactional
-    public CategoryResponse create(CategoryRequest request) {
+    public CategoryResponse create(CategoryRequest request, CurrentUser actor) {
+        actor.requireAdmin();
         CategoryRequest clean = normalize(request);
         if (categoryRepository.existsByNameIgnoreCase(clean.name())) {
             throw new DuplicateResourceException("Category name already exists: " + clean.name());
@@ -43,7 +45,8 @@ public class CategoryService {
     }
 
     @Transactional
-    public CategoryResponse update(Long id, CategoryRequest request) {
+    public CategoryResponse update(Long id, CategoryRequest request, CurrentUser actor) {
+        actor.requireAdmin();
         Category category = getOrThrow(id);
         CategoryRequest clean = normalize(request);
         if (categoryRepository.existsByNameIgnoreCaseAndIdNot(clean.name(), id)) {
@@ -55,7 +58,8 @@ public class CategoryService {
 
     /** Soft delete: the row stays so old complaints still show their category. */
     @Transactional
-    public void deactivate(Long id) {
+    public void deactivate(Long id, CurrentUser actor) {
+        actor.requireAdmin();
         getOrThrow(id).setActive(false);
     }
 

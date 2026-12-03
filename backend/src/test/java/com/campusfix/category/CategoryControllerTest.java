@@ -8,6 +8,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import com.campusfix.support.TestUsers;
+import com.campusfix.user.Role;
+import com.campusfix.user.UserRepository;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -27,13 +30,20 @@ class CategoryControllerTest {
     @Autowired
     CategoryRepository repository;
 
+    @Autowired
+    UserRepository userRepository;
+
+    String adminId;
+
     @BeforeEach
     void cleanDatabase() {
+        userRepository.deleteAll();
         repository.deleteAll();
+        adminId = TestUsers.save(userRepository, "Test Admin", Role.ADMIN);
     }
 
     private String create(String json) throws Exception {
-        return mockMvc.perform(post("/api/v1/categories")
+        return mockMvc.perform(post("/api/v1/categories").header("X-User-Id", adminId)
                         .contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getHeader("Location");
@@ -41,7 +51,7 @@ class CategoryControllerTest {
 
     @Test
     void createReturnsActiveCategory() throws Exception {
-        mockMvc.perform(post("/api/v1/categories")
+        mockMvc.perform(post("/api/v1/categories").header("X-User-Id", adminId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Air Conditioning\",\"description\":\"AC units\"}"))
                 .andExpect(status().isCreated())
@@ -51,7 +61,7 @@ class CategoryControllerTest {
 
     @Test
     void invalidBodyReturns400() throws Exception {
-        mockMvc.perform(post("/api/v1/categories")
+        mockMvc.perform(post("/api/v1/categories").header("X-User-Id", adminId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"X\"}"))
                 .andExpect(status().isBadRequest())
@@ -62,7 +72,7 @@ class CategoryControllerTest {
     void duplicateNameReturns409() throws Exception {
         create("{\"name\":\"Electrical\"}");
 
-        mockMvc.perform(post("/api/v1/categories")
+        mockMvc.perform(post("/api/v1/categories").header("X-User-Id", adminId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"electrical\"}"))
                 .andExpect(status().isConflict())
@@ -74,7 +84,7 @@ class CategoryControllerTest {
         String location = create("{\"name\":\"Plumbing\"}");
         create("{\"name\":\"Furniture\"}");
 
-        mockMvc.perform(delete(location)).andExpect(status().isNoContent());
+        mockMvc.perform(delete(location).header("X-User-Id", adminId)).andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/v1/categories").param("active", "true"))
                 .andExpect(jsonPath("$.length()").value(1))
@@ -91,9 +101,9 @@ class CategoryControllerTest {
     @Test
     void updateCanReactivate() throws Exception {
         String location = create("{\"name\":\"Cleaning\"}");
-        mockMvc.perform(delete(location));
+        mockMvc.perform(delete(location).header("X-User-Id", adminId));
 
-        mockMvc.perform(put(location)
+        mockMvc.perform(put(location).header("X-User-Id", adminId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Cleaning & Hygiene\",\"active\":true}"))
                 .andExpect(status().isOk())

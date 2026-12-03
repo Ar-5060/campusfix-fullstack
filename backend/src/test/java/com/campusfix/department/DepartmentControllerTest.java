@@ -8,6 +8,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import com.campusfix.support.TestUsers;
+import com.campusfix.user.Role;
+import com.campusfix.user.UserRepository;
 
 import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -30,13 +33,20 @@ class DepartmentControllerTest {
     @Autowired
     DepartmentRepository repository;
 
+    @Autowired
+    UserRepository userRepository;
+
+    String adminId;
+
     @BeforeEach
     void cleanDatabase() {
+        userRepository.deleteAll();
         repository.deleteAll();
+        adminId = TestUsers.save(userRepository, "Test Admin", Role.ADMIN);
     }
 
     private String create(String name, String code) throws Exception {
-        return mockMvc.perform(post("/api/v1/departments")
+        return mockMvc.perform(post("/api/v1/departments").header("X-User-Id", adminId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"%s\",\"code\":\"%s\"}".formatted(name, code)))
                 .andReturn().getResponse().getHeader("Location");
@@ -44,7 +54,7 @@ class DepartmentControllerTest {
 
     @Test
     void createReturns201WithLocation() throws Exception {
-        mockMvc.perform(post("/api/v1/departments")
+        mockMvc.perform(post("/api/v1/departments").header("X-User-Id", adminId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Software Engineering\",\"code\":\"swe\"}"))
                 .andExpect(status().isCreated())
@@ -55,7 +65,7 @@ class DepartmentControllerTest {
 
     @Test
     void createWithInvalidBodyReturns400WithFieldErrors() throws Exception {
-        mockMvc.perform(post("/api/v1/departments")
+        mockMvc.perform(post("/api/v1/departments").header("X-User-Id", adminId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"code\":\"S1\"}"))   // name missing, code has a digit
                 .andExpect(status().isBadRequest())
@@ -67,7 +77,7 @@ class DepartmentControllerTest {
     void duplicateCodeReturns409() throws Exception {
         create("Software Engineering", "SWE");
 
-        mockMvc.perform(post("/api/v1/departments")
+        mockMvc.perform(post("/api/v1/departments").header("X-User-Id", adminId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Something Else\",\"code\":\"swe\"}"))
                 .andExpect(status().isConflict())
@@ -82,13 +92,13 @@ class DepartmentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
 
-        mockMvc.perform(put(location)
+        mockMvc.perform(put(location).header("X-User-Id", adminId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Computer Science & Engineering\",\"code\":\"CSE\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Computer Science & Engineering"));
 
-        mockMvc.perform(delete(location)).andExpect(status().isNoContent());
+        mockMvc.perform(delete(location).header("X-User-Id", adminId)).andExpect(status().isNoContent());
         mockMvc.perform(get(location)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
