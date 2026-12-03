@@ -1,0 +1,10 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update      # first planned upgrade: Flyway + 'validate'
+    show-sql: false
+
+logging:
+  level:
+    root: INFO
+    com.campusfix: INFO
